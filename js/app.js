@@ -25,7 +25,7 @@ import {
 } from './sfx.js';
 import { askAI, checkServerAi, isAiConfigured, isServerAiReady } from './ai.js';
 import { runLocalCommand } from './commands.js';
-import { VoiceEngine, isSpeechRecognitionSupported } from './voice.js';
+import { VoiceEngine, isSpeechRecognitionSupported, scoreVoiceQuality, sortVoicesByClarity } from './voice.js';
 
 // State
 let settings = loadSettings();
@@ -601,18 +601,20 @@ async function handleUserMessage(rawText) {
 // Drawers
 function populateVoices() {
   const current = settings.voiceURI;
-  const list = window.speechSynthesis?.getVoices?.() || [];
+  const rawList = window.speechSynthesis?.getVoices?.() || [];
+  const list = sortVoicesByClarity(rawList, settings.lang);
   dom.voiceSelect.innerHTML = '';
 
   const autoOpt = document.createElement('option');
   autoOpt.value = '';
-  autoOpt.textContent = 'Auto Select Best Voice';
+  autoOpt.textContent = 'Auto Select Clearest Voice (Recommended)';
   dom.voiceSelect.appendChild(autoOpt);
 
   for (const v of list) {
     const opt = document.createElement('option');
     opt.value = v.voiceURI;
-    opt.textContent = `${v.name} (${v.lang})`;
+    const isClear = scoreVoiceQuality(v, 'latin', settings.lang) >= 75;
+    opt.textContent = `${isClear ? '★ ' : ''}${v.name} (${v.lang})`;
     if (v.voiceURI === current) opt.selected = true;
     dom.voiceSelect.appendChild(opt);
   }

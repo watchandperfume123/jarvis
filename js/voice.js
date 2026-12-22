@@ -1,4 +1,5 @@
-// Mobile-hardened Voice Engine (SpeechRecognition + Wake-Word + TTS + Audio Level Meter)
+// Mobile-hardened, High-Clarity Voice Engine
+// (SpeechRecognition + Wake-Word + Scored Neural TTS + Sentence Chunking + Noise-Suppressed Mic)
 
 const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -10,15 +11,123 @@ export function isSpeechSynthesisSupported() {
   return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
 }
 
+function detectScript(text) {
+  if (/[\u0600-\u06FF]/.test(text)) return 'ur'; // Urdu / Arabic script
+  if (/[\u0900-\u097F]/.test(text)) return 'hi'; // Devanagari / Hindi script
+  return 'latin'; // English & Roman Urdu / Hinglish
+}
+
 export function cleanTextForSpeech(raw) {
   return String(raw || '')
     .replace(/```[\s\S]*?```/g, ' code snippet ')
-    .replace(/[*_`~#>\[\]]/g, '')
     .replace(/https?:\/\/\S+/g, ' link ')
-    // Strip common emojis so TTS doesn't read emoji names awkwardly
+    // Make abbreviations & symbols sound natural instead of spelled out
+    .replace(/\bJ\.A\.R\.V\.I\.S\.?/gi, 'Jarvis')
+    .replace(/\be\.g\.\s*/gi, 'for example, ')
+    .replace(/\bi\.e\.\s*/gi, 'that is, ')
+    .replace(/°\s*C\b/gi, ' degrees Celsius')
+    .replace(/°\s*F\b/gi, ' degrees Fahrenheit')
+    .replace(/\bkm\/h\b/gi, ' kilometers per hour')
+    .replace(/(\d)\s*%/g, '$1 percent')
+    .replace(/\s*&\s*/g, ' and ')
+    .replace(/\s*=\s*/g, ' equals ')
+    .replace(/\b(\d+)\s*\+\s*(\d+)\b/g, '$1 plus $2')
+    .replace(/\b(\d+)\s*\*\s*(\d+)\b/g, '$1 times $2')
+    .replace(/\b(\d+)\s*\/\s*(\d+)\b/g, '$1 divided by $2')
+    // Replace markdown, bullets, and visual separators with soft pauses
+    .replace(/[*_`~#>\[\]]/g, '')
+    .replace(/[•|—–]/g, ', ')
+    .replace(/\n+/g, '. ')
+    // Strip emojis so TTS never reads emoji names awkwardly
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    // Tidy repeated punctuation & spacing
+    .replace(/\s*([.,!?])\s*/g, '$1 ')
+    .replace(/([.,!?]){2,}/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function splitIntoSpeechChunks(text, maxLen = 170) {
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  const chunks = [];
+  let current = '';
+
+  for (const rawPart of parts) {
+    const part = rawPart.trim();
+    if (!part) continue;
+    if ((current + ' ' + part).trim().length <= maxLen) {
+      current = (current + ' ' + part).trim();
+    } else {
+      if (current) chunks.push(current);
+      if (part.length <= maxLen) {
+        current = part;
+      } else {
+        // Break extra-long sentence softly at commas/spaces
+        const words = part.split(/\s+/);
+        let buf = '';
+        for (const w of words) {
+          if ((buf + ' ' + w).trim().length <= maxLen) {
+            buf = (buf + ' ' + w).trim();
+          } else {
+            if (buf) chunks.push(buf);
+            buf = w;
+          }
+        }
+        current = buf;
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+export function scoreVoiceQuality(voice, script = 'latin', langHint = 'ur-PK') {
+  const name = (voice?.name || '').toLowerCase();
+  const lang = (voice?.lang || '').toLowerCase();
+  let score = 0;
+
+  // Strong preference for crisp Neural / Natural / Enhanced / Google voices
+  if (/natural|neural|online|premium|enhanced|studio|wavenet/.test(name)) score += 60;
+  else if (/google/.test(name)) score += 45;
+  else if (/siri|samantha|daniel|rishi|veena|moira|karen|arthur|oliver|ava|allison|serena/.test(name)) score += 32;
+
+  // Penalize robotic / low-quality legacy voices
+  if (/espeak|compact|pico|flite|robot|zarvox|whisper|bells/.test(name)) score -= 50;
+
+  // Prefer male JARVIS-like voices slightly when quality is comparable
+  if (/rishi|daniel|arthur|oliver|brian|ryan|george|prabhat|madhur|guy|andrew|christopher|male/.test(name)) {
+    score += 8;
+  }
+
+  // Script-aware language matching:
+  // Roman Urdu / English uses Latin letters, so en-IN / en-GB / en-US sound MUCH clearer than ur-PK voices!
+  if (script === 'ur') {
+    if (lang.startsWith('ur')) score += 80;
+    else if (lang.startsWith('hi')) score += 45;
+  } else if (script === 'hi') {
+    if (lang.startsWith('hi')) score += 80;
+    else if (lang.startsWith('en-in')) score += 45;
+  } else {
+    // Latin (English & Roman Urdu)
+    if (lang === 'en-in') score += 52; // Clearest pronunciation for Roman Urdu + English mix!
+    else if (lang === 'en-gb') score += 48; // Classic crisp JARVIS accent
+    else if (lang === 'en-us') score += 44;
+    else if (lang.startsWith('en')) score += 35;
+    else if (lang === (langHint || '').toLowerCase()) score += 18;
+    else if (lang.startsWith('hi')) score += 15;
+    else if (lang.startsWith('ur')) score -= 10;
+  }
+
+  // Online voices on Chrome/Edge usually sound far cleaner than tiny local fallback voices
+  if (voice?.localService === false) score += 12;
+
+  return score;
+}
+
+export function sortVoicesByClarity(voices, langHint = 'ur-PK') {
+  return [...(voices || [])].sort(
+    (a, b) => scoreVoiceQuality(b, 'latin', langHint) - scoreVoiceQuality(a, 'latin', langHint)
+  );
 }
 
 export class VoiceEngine {
@@ -31,6 +140,8 @@ export class VoiceEngine {
     this.manualCommandActive = false;
     this.lang = 'ur-PK';
     this.restartTimer = null;
+    this.speakQueueToken = 0;
+    this.speakStartTimer = null;
 
     // Optional mic level analyser for Arc Reactor visual pulse
     this.micStream = null;
@@ -225,25 +336,26 @@ export class VoiceEngine {
     }
   }
 
-  _pickBestVoice(preferredURI, langHint) {
+  _pickBestVoice(preferredURI, langHint, text = '') {
     if (!this.voices.length) this.refreshVoices();
     if (preferredURI) {
       const exact = this.voices.find((v) => v.voiceURI === preferredURI);
       if (exact) return exact;
     }
 
-    const lowerLang = (langHint || 'en-GB').toLowerCase();
-    const langPrefix = lowerLang.split('-')[0];
+    if (!this.voices.length) return null;
+    const script = detectScript(text);
 
-    // Prefer exact match, then Urdu/Hindi/Indian English, then UK male/JARVIS-like English
-    return (
-      this.voices.find((v) => v.lang.toLowerCase() === lowerLang) ||
-      this.voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
-      this.voices.find((v) => /en-gb|en-in/i.test(v.lang)) ||
-      this.voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-      this.voices[0] ||
-      null
-    );
+    let best = null;
+    let bestScore = -Infinity;
+    for (const v of this.voices) {
+      const s = scoreVoiceQuality(v, script, langHint);
+      if (s > bestScore) {
+        bestScore = s;
+        best = v;
+      }
+    }
+    return best;
   }
 
   speak(rawText, options = {}) {
@@ -263,23 +375,22 @@ export class VoiceEngine {
       this.stopListening();
     }
 
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(clean);
-    const chosen = this._pickBestVoice(options.voiceURI, options.lang);
-    if (chosen) {
-      utter.voice = chosen;
-      utter.lang = chosen.lang;
-    } else {
-      utter.lang = options.lang || 'en-GB';
-    }
-    utter.rate = Math.min(1.5, Math.max(0.6, Number(options.rate) || 1.0));
-    utter.pitch = Math.min(1.5, Math.max(0.5, Number(options.pitch) || 0.95));
+    clearTimeout(this.speakStartTimer);
+    const token = ++this.speakQueueToken;
+    const chunks = splitIntoSpeechChunks(clean);
+    const chosen = this._pickBestVoice(options.voiceURI, options.lang, clean);
+    const rate = Math.min(1.4, Math.max(0.7, Number(options.rate) || 0.98));
+    // Keep pitch natural (1.0 default) so mobile neural voices stay crisp and undistorted
+    const pitch = Math.min(1.3, Math.max(0.75, Number(options.pitch) || 1.0));
 
-    utter.onstart = () => {
-      this.isSpeaking = true;
-      this.cb.onSpeakStart?.();
-    };
-    const finish = () => {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+
+    const finishAll = () => {
+      if (token !== this.speakQueueToken) return;
       this.isSpeaking = false;
       this.cb.onSpeakEnd?.();
       if (this.wakeMode && !this.manualCommandActive && document.visibilityState === 'visible') {
@@ -291,17 +402,61 @@ export class VoiceEngine {
         }, 550);
       }
     };
-    utter.onend = finish;
-    utter.onerror = finish;
 
-    try {
-      window.speechSynthesis.speak(utter);
-    } catch {
-      finish();
-    }
+    const speakChunkAt = (idx) => {
+      if (token !== this.speakQueueToken) return;
+      if (idx >= chunks.length) {
+        finishAll();
+        return;
+      }
+
+      const utter = new SpeechSynthesisUtterance(chunks[idx]);
+      if (chosen) {
+        utter.voice = chosen;
+        utter.lang = chosen.lang;
+      } else {
+        utter.lang = detectScript(clean) === 'ur' ? 'ur-PK' : 'en-IN';
+      }
+      utter.rate = rate;
+      utter.pitch = pitch;
+      utter.volume = 1.0;
+
+      utter.onstart = () => {
+        if (token !== this.speakQueueToken) return;
+        if (!this.isSpeaking) {
+          this.isSpeaking = true;
+          this.cb.onSpeakStart?.();
+        }
+      };
+
+      utter.onend = () => {
+        if (token !== this.speakQueueToken) return;
+        if (idx + 1 < chunks.length) {
+          setTimeout(() => speakChunkAt(idx + 1), 70);
+        } else {
+          finishAll();
+        }
+      };
+
+      utter.onerror = () => {
+        if (token !== this.speakQueueToken) return;
+        finishAll();
+      };
+
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch {
+        finishAll();
+      }
+    };
+
+    // Short 60ms delay after cancel() avoids clipped first syllable on Android Chrome & iOS Safari
+    this.speakStartTimer = setTimeout(() => speakChunkAt(0), 60);
   }
 
   stopSpeaking() {
+    clearTimeout(this.speakStartTimer);
+    this.speakQueueToken++;
     if (isSpeechSynthesisSupported()) {
       try {
         window.speechSynthesis.cancel();
@@ -318,7 +473,13 @@ export class VoiceEngine {
   async _startMicMeter() {
     if (!navigator.mediaDevices?.getUserMedia || this.micStream) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) {
         stream.getTracks().forEach((t) => t.stop());
