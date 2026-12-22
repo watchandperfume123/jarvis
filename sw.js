@@ -1,6 +1,6 @@
 // Service Worker for J.A.R.V.I.S. Mobile PWA (Offline app shell caching)
 
-const CACHE_NAME = 'jarvis-mobile-v2';
+const CACHE_NAME = 'jarvis-mobile-v3';
 const APP_SHELL = [
   './',
   './index.html',

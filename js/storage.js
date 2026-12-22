@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
   userName: 'Sir',
   aiProvider: 'local', // 'local' | 'gemini' | 'openai'
   apiKey: '',
-  aiModel: 'gemini-2.5-flash',
+  aiModel: 'gemini-3.5-flash-lite',
   aiBaseUrl: 'https://api.openai.com/v1',
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   lang: 'ur-PK',

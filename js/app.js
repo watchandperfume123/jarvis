@@ -621,13 +621,13 @@ function syncAiFormFields() {
   dom.aiConfigFields.classList.toggle('hidden', provider === 'local');
   dom.baseUrlGroup.classList.toggle('hidden', provider !== 'openai');
   if (provider === 'gemini') {
-    dom.modelHint.innerHTML = 'Gemini default: <code>gemini-2.5-flash</code> ya <code>gemini-2.0-flash</code>';
+    dom.modelHint.innerHTML = 'Gemini default: <code>gemini-3.5-flash-lite</code> (<code>model/</code> prefix auto-handled)';
     if (!dom.aiModelInput.value || dom.aiModelInput.value === 'gpt-4o-mini') {
-      dom.aiModelInput.value = 'gemini-2.5-flash';
+      dom.aiModelInput.value = 'gemini-3.5-flash-lite';
     }
   } else if (provider === 'openai') {
     dom.modelHint.innerHTML = 'Example: <code>gpt-4o-mini</code>, <code>llama-3.3-70b-versatile</code> (Groq)';
-    if (!dom.aiModelInput.value || dom.aiModelInput.value.startsWith('gemini')) {
+    if (!dom.aiModelInput.value || /^(?:models?\/)?gemini/i.test(dom.aiModelInput.value)) {
       dom.aiModelInput.value = 'gpt-4o-mini';
     }
   }
@@ -680,7 +680,7 @@ function saveSettingsFromForm() {
     userName: dom.userNameInput.value.trim() || 'Sir',
     aiProvider: dom.aiProviderSelect.value,
     apiKey: dom.apiKeyInput.value.trim(),
-    aiModel: dom.aiModelInput.value.trim() || (dom.aiProviderSelect.value === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'),
+    aiModel: dom.aiModelInput.value.trim() || (dom.aiProviderSelect.value === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini'),
     aiBaseUrl: dom.aiBaseUrlInput.value.trim() || 'https://api.openai.com/v1',
     systemPrompt: dom.systemPromptInput.value.trim() || DEFAULT_SETTINGS.systemPrompt,
     lang: dom.langSelect.value,

@@ -44,7 +44,9 @@ export async function askAI(userText, history, settings, extraContext = {}) {
 }
 
 async function askGemini(userText, recent, systemInstruction, settings) {
-  const model = (settings.aiModel || 'gemini-2.5-flash').trim();
+  const rawModel = (settings.aiModel || 'gemini-3.5-flash-lite').trim();
+  // Accept "gemini-3.5-flash-lite", "model/gemini-3.5-flash-lite", or "models/gemini-3.5-flash-lite"
+  const model = rawModel.replace(/^models?\//i, '') || 'gemini-3.5-flash-lite';
   const apiKey = settings.apiKey.trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
