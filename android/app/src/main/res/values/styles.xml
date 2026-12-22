@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.JarvisMobile" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:windowBackground">#02060D</item>
+        <item name="android:statusBarColor">#02060D</item>
+        <item name="android:navigationBarColor">#02060D</item>
+        <item name="colorPrimary">#00E5FF</item>
+        <item name="colorSecondary">#00E5FF</item>
+    </style>
+</resources>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#040a14" />
+  <meta name="description" content="J.A.R.V.I.S. Mobile — Bilingual Roman Urdu/Hindi & English voice assistant PWA with smart offline commands, timers, notes, live weather, and optional Gemini/OpenAI AI brain." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="JARVIS" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>J.A.R.V.I.S. Mobile</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500;700;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-state="idle">
+  <!-- Ambient Holographic Grid & Vignette -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top HUD Header -->
+    <header class="hud-header">
+      <div class="brand-cluster">
+        <div class="brand-title">J.A.R.V.I.S.</div>
+        <div class="brand-sub">
+          <span class="status-dot" id="modeDot"></span>
+          <span id="modeBadge">LOCAL AI</span>
+          <span class="sep">•</span>
+          <span id="hudClock">--:--</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-btn" id="batteryBtn" title="Battery Status" aria-label="Battery Status" hidden>
+          <span class="battery-label" id="batteryLabel">--%</span>
+        </button>
+        <button class="icon-btn" id="sfxToggleBtn" title="Sound Effects" aria-label="Toggle Sound Effects">
+          <svg viewBox="0 0 24 24" class="icon" id="sfxIconOn">
+            <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg viewBox="0 0 24 24" class="icon hidden" id="sfxIconOff">
+            <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+            <path d="m22 9-6 6" />
+            <path d="m16 9 6 6" />
+          </svg>
+        </button>
+        <button class="icon-btn badge-host" id="toolsBtn" title="Notes, Timers & Guide" aria-label="Open Notes and Timers">
+          <svg viewBox="0 0 24 24" class="icon">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <path d="M8 9h8M8 13h8M8 17h5" />
+          </svg>
+          <span class="mini-badge hidden" id="timerCountBadge">0</span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Open Settings">
+          <svg viewBox="0 0 24 24" class="icon">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Optional PWA Install Banner -->
+    <div class="install-banner hidden" id="installBanner">
+      <div class="install-text">
+        <strong>JARVIS App Install Karen</strong>
+        <span>Phone ki home screen se foran launch karein</span>
+      </div>
+      <div class="install-actions">
+        <button class="chip-btn primary" id="installAppBtn">Install</button>
+        <button class="icon-btn sm" id="dismissInstallBtn" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- Main Content Stage -->
+    <main class="hud-main">
+      <!-- Arc Reactor Core Section -->
+      <section class="reactor-stage" aria-label="Voice Assistant Core">
+        <button class="reactor-button" id="reactorBtn" aria-label="Tap to speak to JARVIS">
+          <canvas id="visualizerCanvas" class="visualizer-canvas" width="320" height="320"></canvas>
+          <svg class="reactor-svg" viewBox="0 0 260 260" aria-hidden="true">
+            <defs>
+              <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="var(--core-bright)" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="var(--accent)" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <!-- Outer tick ring -->
+            <circle cx="130" cy="130" r="114" class="ring ring-outer" />
+            <circle cx="130" cy="130" r="102" class="ring ring-dash-slow" />
+            <circle cx="130" cy="130" r="88" class="ring ring-arc" />
+            <circle cx="130" cy="130" r="74" class="ring ring-counter" />
+            <circle cx="130" cy="130" r="56" class="ring ring-inner" />
+            <!-- Glowing core -->
+            <circle cx="130" cy="130" r="52" fill="url(#coreGlow)" class="core-halo" />
+            <circle cx="130" cy="130" r="34" class="core-shell" />
+            <circle cx="130" cy="130" r="16" class="core-pupil" />
+            <!-- Triangular Stark accent -->
+            <polygon points="130,90 165,150 95,150" class="core-tri" />
+          </svg>
+          <span class="reactor-pulse" aria-hidden="true"></span>
+        </button>
+
+        <div class="state-readout">
+          <div class="state-label" id="stateLabel">STANDBY</div>
+          <div class="state-sub" id="stateSub">Tap orb ya mic dabakar bolein — "Assalam o Alaikum"</div>
+        </div>
+
+        <!-- Active timer live pill -->
+        <div class="active-timer-strip hidden" id="activeTimerStrip"></div>
+      </section>
+
+      <!-- Conversation Feed -->
+      <section class="chat-feed" id="chatFeed" aria-live="polite" aria-label="Conversation">
+        <!-- Messages injected here -->
+      </section>
+    </main>
+
+    <!-- Quick Chips -->
+    <nav class="quick-chips" aria-label="Quick Commands">
+      <button class="quick-chip" data-cmd="time kya hai">🕒 Time</button>
+      <button class="quick-chip" data-cmd="aaj ka weather kaisa hai">⛅ Weather</button>
+      <button class="quick-chip" data-cmd="battery kitni hai">🔋 Battery</button>
+      <button class="quick-chip" data-cmd="5 minute ka timer lagao">⏱️ Timer 5m</button>
+      <button class="quick-chip" data-cmd="mere notes dikhao">📝 Notes</button>
+      <button class="quick-chip" data-cmd="koi joke sunao">😄 Joke</button>
+      <button class="quick-chip" data-cmd="youtube kholo">▶️ YouTube</button>
+      <button class="quick-chip" data-cmd="aaj ki tareekh kya hai">📅 Date</button>
+      <button class="quick-chip" data-cmd="tum kya kar sakte ho">✨ Help</button>
+    </nav>
+
+    <!-- Bottom Input & Voice Dock -->
+    <footer class="hud-dock">
+      <form class="input-bar" id="chatForm" autocomplete="off">
+        <input
+          type="text"
+          id="textInput"
+          class="text-input"
+          placeholder="Likhen ya bolein... (e.g. 'time batao')"
+          enterkeyhint="send"
+          aria-label="Message to JARVIS"
+        />
+        <button type="button" class="dock-btn stop hidden" id="stopSpeakBtn" title="Stop Speaking" aria-label="Stop Speaking">
+          <svg viewBox="0 0 24 24" class="icon">
+            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+        <button type="submit" class="dock-btn send" id="sendBtn" title="Send" aria-label="Send message">
+          <svg viewBox="0 0 24 24" class="icon">
+            <path d="M22 2 11 13" />
+            <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+          </svg>
+        </button>
+        <button type="button" class="dock-btn mic" id="micBtn" title="Speak" aria-label="Start voice input">
+          <svg viewBox="0 0 24 24" class="icon">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <path d="M12 17v5" />
+            <path d="M8 22h8" />
+          </svg>
+        </button>
+      </form>
+      <div class="dock-hint" id="wakeHint">
+        <span class="hint-dot hidden" id="wakeDot"></span>
+        <span id="dockHintText">Voice ready • Roman Urdu &amp; English</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings Slide-Over Drawer -->
+  <div class="drawer-backdrop hidden" id="settingsBackdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="drawer-header">
+        <h2 id="settingsTitle">System Settings</h2>
+        <button class="icon-btn sm" id="closeSettingsBtn" aria-label="Close Settings">✕</button>
+      </div>
+      <div class="drawer-body">
+        <!-- Identity -->
+        <div class="form-group">
+          <label for="userNameInput">Aapka Naam / Title</label>
+          <input type="text" id="userNameInput" placeholder="Sir / Boss / Ali" />
+        </div>
+
+        <!-- AI Brain -->
+        <div class="section-divider">AI Brain (Optional API Key)</div>
+
+        <div class="form-group">
+          <label for="aiProviderSelect">Intelligence Mode</label>
+          <select id="aiProviderSelect">
+            <option value="local">Local Smart Mode (Free / Instant / Offline)</option>
+            <option value="gemini">Google Gemini API (Recommended)</option>
+            <option value="openai">OpenAI / Groq / OpenRouter (Compatible)</option>
+          </select>
+        </div>
+
+        <div id="aiConfigFields" class="hidden">
+          <div class="form-group">
+            <label for="apiKeyInput">API Key <small>(Sirf aapke phone ke browser me save hoti hai)</small></label>
+            <div class="secret-row">
+              <input type="password" id="apiKeyInput" placeholder="Paste API key..." autocomplete="off" />
+              <button type="button" class="icon-btn sm" id="toggleKeyVisBtn" aria-label="Show or hide key">👁</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="aiModelInput">Model Name</label>
+            <input type="text" id="aiModelInput" placeholder="gemini-2.5-flash" />
+            <small class="field-hint" id="modelHint">Gemini default: <code>gemini-2.5-flash</code></small>
+          </div>
+
+          <div class="form-group hidden" id="baseUrlGroup">
+            <label for="aiBaseUrlInput">API Base URL</label>
+            <input type="url" id="aiBaseUrlInput" placeholder="https://api.openai.com/v1" />
+            <small class="field-hint">OpenRouter: <code>https://openrouter.ai/api/v1</code> • Groq: <code>https://api.groq.com/openai/v1</code></small>
+          </div>
+
+          <div class="form-group">
+            <label for="systemPromptInput">JARVIS Personality Prompt</label>
+            <textarea id="systemPromptInput" rows="3" placeholder="Custom instructions..."></textarea>
+          </div>
+        </div>
+
+        <!-- Voice & Language -->
+        <div class="section-divider">Voice &amp; Language</div>
+
+        <div class="form-group">
+          <label for="langSelect">Speech Recognition Language</label>
+          <select id="langSelect">
+            <option value="ur-PK">Urdu (Pakistan) — ur-PK (Mix friendly)</option>
+            <option value="hi-IN">Hindi / Hinglish — hi-IN (Best for Roman mix)</option>
+            <option value="en-US">English (US) — en-US</option>
+            <option value="en-GB">English (UK) — en-GB (Classic JARVIS)</option>
+            <option value="en-IN">English (India/South Asia) — en-IN</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="voiceSelect">JARVIS Voice (TTS)</label>
+          <select id="voiceSelect">
+            <option value="">Auto Select Best Voice</option>
+          </select>
+        </div>
+
+        <div class="slider-row">
+          <div class="form-group">
+            <label for="rateRange">Speed: <span id="rateVal">1.0</span>x</label>
+            <input type="range" id="rateRange" min="0.7" max="1.4" step="0.05" value="1.0" />
+          </div>
+          <div class="form-group">
+            <label for="pitchRange">Pitch: <span id="pitchVal">0.95</span></label>
+            <input type="range" id="pitchRange" min="0.6" max="1.4" step="0.05" value="0.95" />
+          </div>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <span>Auto Speak Replies</span>
+            <input type="checkbox" id="autoSpeakToggle" checked />
+          </label>
+          <label class="toggle-item">
+            <span>Sci-Fi Sound Effects</span>
+            <input type="checkbox" id="sfxToggle" checked />
+          </label>
+          <label class="toggle-item">
+            <span>"Hey Jarvis" Hands-Free Mode <small>(jab app open ho)</small></span>
+            <input type="checkbox" id="wakeWordToggle" />
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="chip-btn" id="testVoiceBtn">Test Voice</button>
+          <button type="button" class="chip-btn primary" id="saveSettingsBtn">Save Settings</button>
+        </div>
+
+        <!-- Shown automatically when running inside the JARVIS Native Android APK -->
+        <div id="nativeWakeSection" class="hidden">
+          <div class="section-divider">Android Screen-Off "Jarvis" Wake Word</div>
+          <p class="ios-tip" id="nativeWakeStatus">Checking background wake-word service...</p>
+          <div class="btn-row">
+            <button type="button" class="chip-btn primary" id="openNativeWakeBtn">Configure Screen-Off Wake Word</button>
+          </div>
+        </div>
+
+        <div class="section-divider">Data &amp; Maintenance</div>
+        <div class="btn-row">
+          <button type="button" class="chip-btn danger" id="clearChatBtn">Clear Chat</button>
+          <button type="button" class="chip-btn danger" id="resetAllBtn">Factory Reset</button>
+        </div>
+        <p class="ios-tip">
+          <strong>Phone Home Screen Tip:</strong><br />
+          Android Chrome: Menu (⋮) → <em>Add to Home screen / Install app</em>.<br />
+          iPhone Safari: Share (□↑) → <em>Add to Home Screen</em>.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Tools Drawer (Notes, Timers & Command Guide) -->
+  <div class="drawer-backdrop hidden" id="toolsBackdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
+      <div class="drawer-header">
+        <h2 id="toolsTitle">Utilities &amp; Guide</h2>
+        <button class="icon-btn sm" id="closeToolsBtn" aria-label="Close Utilities">✕</button>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="timers">Timers</button>
+        <button class="tab-btn" data-tab="notes">Notes</button>
+        <button class="tab-btn" data-tab="guide">Commands</button>
+      </div>
+      <div class="drawer-body">
+        <!-- Timers Tab -->
+        <div class="tab-panel" id="tab-timers">
+          <form class="inline-form" id="addTimerForm">
+            <input type="number" id="timerMinsInput" min="1" max="180" value="5" aria-label="Minutes" />
+            <span class="unit-label">min</span>
+            <input type="text" id="timerLabelInput" placeholder="Label (e.g. Chai / Study)" aria-label="Timer Label" />
+            <button type="submit" class="chip-btn primary">Start</button>
+          </form>
+          <div id="timersList" class="item-list"></div>
+        </div>
+
+        <!-- Notes Tab -->
+        <div class="tab-panel hidden" id="tab-notes">
+          <form class="inline-form stack" id="addNoteForm">
+            <textarea id="noteTextInput" rows="2" placeholder="Naya note likhen..."></textarea>
+            <button type="submit" class="chip-btn primary">Save Note</button>
+          </form>
+          <div id="notesList" class="item-list"></div>
+        </div>
+
+        <!-- Guide Tab -->
+        <div class="tab-panel hidden" id="tab-guide">
+          <div class="guide-grid">
+            <div class="guide-card">
+              <h4>Waqt &amp; Device</h4>
+              <p>"Time kya hai", "Aaj ki tareekh", "Battery kitni hai", "Weather in Lahore"</p>
+            </div>
+            <div class="guide-card">
+              <h4>Timers &amp; Reminders</h4>
+              <p>"5 minute ka timer lagao", "30 seconds timer chai", "Timer cancel karo"</p>
+            </div>
+            <div class="guide-card">
+              <h4>Notes</h4>
+              <p>"Note save karo doodh lana hai", "Mere notes dikhao", "Notes clear karo"</p>
+            </div>
+            <div class="guide-card">
+              <h4>Calculator</h4>
+              <p>"Calculate 250 * 14", "1500 ka 15 percent", "100 jama 45"</p>
+            </div>
+            <div class="guide-card">
+              <h4>Apps &amp; Actions</h4>
+              <p>"YouTube kholo", "YouTube par lo-fi chalao", "Google par search karo...", "Call 03001234567", "Maps Lahore"</p>
+            </div>
+            <div class="guide-card">
+              <h4>Fun &amp; Identity</h4>
+              <p>"Mera naam Ahmed hai", "Koi joke sunao", "Sikka uchalo", "Dice roll karo"</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
