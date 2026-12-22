@@ -20,32 +20,47 @@ function buildSystemInstruction(settings, extraContext = {}) {
 }
 
 let serverAiState = { checked: false, configured: false, model: 'gemini-3.5-flash-lite' };
+let serverAiPromise = null;
 
 export function isServerAiReady() {
   return Boolean(serverAiState.configured);
 }
 
-export async function checkServerAi() {
+export function getServerAiInfo() {
+  return serverAiState;
+}
+
+export function checkServerAi() {
+  if (serverAiPromise) return serverAiPromise;
   if (location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net') {
     serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
-    return serverAiState;
+    serverAiPromise = Promise.resolve(serverAiState);
+    return serverAiPromise;
   }
-  try {
-    const res = await fetch('./api/chat', { method: 'GET', cache: 'no-store' });
-    if (!res.ok) {
+  serverAiPromise = (async () => {
+    try {
+      // Absolute root path works reliably from /, /?autolisten=1, or nested routes on Vercel
+      const res = await fetch('/api/chat', { method: 'GET', cache: 'no-store' });
+      if (!res.ok) {
+        serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
+        return serverAiState;
+      }
+      const data = await res.json();
+      serverAiState = {
+        checked: true,
+        configured: Boolean(data?.configured),
+        model: data?.model || 'gemini-3.5-flash-lite',
+      };
+    } catch {
       serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
-      return serverAiState;
     }
-    const data = await res.json();
-    serverAiState = {
-      checked: true,
-      configured: Boolean(data?.configured),
-      model: data?.model || 'gemini-3.5-flash-lite',
-    };
-  } catch {
-    serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
-  }
-  return serverAiState;
+    return serverAiState;
+  })();
+  return serverAiPromise;
+}
+
+export function ensureServerAiChecked() {
+  return checkServerAi();
 }
 
 export function isAiConfigured(settings) {
@@ -81,7 +96,7 @@ export async function askAI(userText, history, settings, extraContext = {}) {
 
 async function askServerProxy(userText, recent, systemInstruction, settings) {
   const preferredModel = settings.aiProvider === 'gemini' && settings.aiModel ? settings.aiModel : serverAiState.model;
-  const res = await fetch('./api/chat', {
+  const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

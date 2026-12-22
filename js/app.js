@@ -23,7 +23,7 @@ import {
   setSfxEnabled,
   unlockAudio,
 } from './sfx.js';
-import { askAI, checkServerAi, isAiConfigured, isServerAiReady } from './ai.js';
+import { askAI, checkServerAi, ensureServerAiChecked, getServerAiInfo, isAiConfigured, isServerAiReady } from './ai.js';
 import { runLocalCommand } from './commands.js';
 import { VoiceEngine, isSpeechRecognitionSupported, scoreVoiceQuality, sortVoicesByClarity } from './voice.js';
 
@@ -73,6 +73,7 @@ const dom = {
   closeSettingsBtn: el('closeSettingsBtn'),
   userNameInput: el('userNameInput'),
   aiProviderSelect: el('aiProviderSelect'),
+  serverAiBanner: el('serverAiBanner'),
   aiConfigFields: el('aiConfigFields'),
   apiKeyInput: el('apiKeyInput'),
   toggleKeyVisBtn: el('toggleKeyVisBtn'),
@@ -558,7 +559,12 @@ async function handleUserMessage(rawText) {
       return;
     }
 
-    // 2. If user AI API key OR Vercel server proxy is configured, ask Gemini / OpenAI brain
+    // 2. Ensure server proxy detection finished (prevents race on fast first message)
+    if (!isAiConfigured(settings)) {
+      await ensureServerAiChecked();
+    }
+
+    // 3. If user AI API key OR Vercel server proxy is configured, ask Gemini / OpenAI brain
     if (isAiConfigured(settings) || isServerAiReady()) {
       const reply = await askAI(text, messages.slice(0, -1), settings, {
         notesCount: notes.length,
@@ -670,6 +676,25 @@ function openSettings() {
   dom.wakeWordToggle.checked = settings.wakeWord;
   populateVoices();
   syncAiFormFields();
+  if (dom.serverAiBanner) {
+    const info = getServerAiInfo();
+    dom.serverAiBanner.classList.toggle('hidden', !info.configured);
+    if (info.configured) {
+      dom.serverAiBanner.textContent = '';
+      const strong = document.createElement('strong');
+      strong.textContent = '✓ Gemini AI Permanently Connected!';
+      const br = document.createElement('br');
+      const code = document.createElement('code');
+      code.textContent = info.model;
+      dom.serverAiBanner.append(
+        strong,
+        br,
+        document.createTextNode('Server key active ('),
+        code,
+        document.createTextNode(') — kisi bhi phone par dobara API key enter karne ki zaroorat nahi.')
+      );
+    }
+  }
   updateNativeWakeCard();
   dom.settingsBackdrop.classList.remove('hidden');
 }
@@ -980,6 +1005,18 @@ function init() {
   checkServerAi().then((state) => {
     if (state.configured) {
       updateModeBadge();
+      if (dom.serverAiBanner) {
+        dom.serverAiBanner.classList.remove('hidden');
+      }
+      if (!messages.length && dom.chatFeed.children.length === 1) {
+        dom.chatFeed.innerHTML = '';
+        pushMessage(
+          'jarvis',
+          `Assalam o Alaikum ${settings.userName || 'Sir'}! Main J.A.R.V.I.S. online hoon (${state.model} connected).\nMic button ya Arc Reactor tap karke kuch bhi poochein ya command dein!`,
+          null,
+          true
+        );
+      }
     }
   });
 
