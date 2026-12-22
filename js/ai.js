@@ -19,6 +19,35 @@ function buildSystemInstruction(settings, extraContext = {}) {
   );
 }
 
+let serverAiState = { checked: false, configured: false, model: 'gemini-3.5-flash-lite' };
+
+export function isServerAiReady() {
+  return Boolean(serverAiState.configured);
+}
+
+export async function checkServerAi() {
+  if (location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net') {
+    serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
+    return serverAiState;
+  }
+  try {
+    const res = await fetch('./api/chat', { method: 'GET', cache: 'no-store' });
+    if (!res.ok) {
+      serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
+      return serverAiState;
+    }
+    const data = await res.json();
+    serverAiState = {
+      checked: true,
+      configured: Boolean(data?.configured),
+      model: data?.model || 'gemini-3.5-flash-lite',
+    };
+  } catch {
+    serverAiState = { checked: true, configured: false, model: 'gemini-3.5-flash-lite' };
+  }
+  return serverAiState;
+}
+
 export function isAiConfigured(settings) {
   return (
     settings.aiProvider !== 'local' &&
@@ -34,13 +63,42 @@ export async function askAI(userText, history, settings, extraContext = {}) {
     text: String(m.text || ''),
   }));
 
-  if (settings.aiProvider === 'gemini') {
-    return askGemini(userText, recent, systemInstruction, settings);
+  if (isAiConfigured(settings)) {
+    if (settings.aiProvider === 'gemini') {
+      return askGemini(userText, recent, systemInstruction, settings);
+    }
+    if (settings.aiProvider === 'openai') {
+      return askOpenAICompatible(userText, recent, systemInstruction, settings);
+    }
   }
-  if (settings.aiProvider === 'openai') {
-    return askOpenAICompatible(userText, recent, systemInstruction, settings);
+
+  if (serverAiState.configured) {
+    return askServerProxy(userText, recent, systemInstruction, settings);
   }
+
   throw new Error('Local mode active');
+}
+
+async function askServerProxy(userText, recent, systemInstruction, settings) {
+  const preferredModel = settings.aiProvider === 'gemini' && settings.aiModel ? settings.aiModel : serverAiState.model;
+  const res = await fetch('./api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userText,
+      history: recent,
+      systemInstruction,
+      model: preferredModel,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Server AI Error (HTTP ${res.status})`);
+  }
+  if (!data?.reply) {
+    throw new Error('Gemini ne empty response diya.');
+  }
+  return data.reply;
 }
 
 async function askGemini(userText, recent, systemInstruction, settings) {

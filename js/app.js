@@ -23,7 +23,7 @@ import {
   setSfxEnabled,
   unlockAudio,
 } from './sfx.js';
-import { askAI, isAiConfigured } from './ai.js';
+import { askAI, checkServerAi, isAiConfigured, isServerAiReady } from './ai.js';
 import { runLocalCommand } from './commands.js';
 import { VoiceEngine, isSpeechRecognitionSupported } from './voice.js';
 
@@ -186,6 +186,8 @@ function setAppState(state, label, sub) {
 function updateModeBadge() {
   if (isAiConfigured(settings)) {
     dom.modeBadge.textContent = settings.aiProvider === 'gemini' ? 'GEMINI AI' : 'CLOUD AI';
+  } else if (isServerAiReady()) {
+    dom.modeBadge.textContent = 'GEMINI AI';
   } else {
     dom.modeBadge.textContent = 'LOCAL AI';
   }
@@ -556,8 +558,8 @@ async function handleUserMessage(rawText) {
       return;
     }
 
-    // 2. If AI API is configured, ask Gemini / OpenAI-compatible brain
-    if (isAiConfigured(settings)) {
+    // 2. If user AI API key OR Vercel server proxy is configured, ask Gemini / OpenAI brain
+    if (isAiConfigured(settings) || isServerAiReady()) {
       const reply = await askAI(text, messages.slice(0, -1), settings, {
         notesCount: notes.length,
         timersCount: timers.length,
@@ -971,6 +973,13 @@ function init() {
   bindEvents();
   startVisualizer();
   registerSW();
+
+  // Auto-detect Vercel serverless GEMINI_API_KEY so zero setup is required on mobile
+  checkServerAi().then((state) => {
+    if (state.configured) {
+      updateModeBadge();
+    }
+  });
 
   if (messages.length > 0) {
     renderAllMessages();

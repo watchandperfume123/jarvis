@@ -1,6 +1,6 @@
 // Service Worker for J.A.R.V.I.S. Mobile PWA (Offline app shell caching)
 
-const CACHE_NAME = 'jarvis-mobile-v3';
+const CACHE_NAME = 'jarvis-mobile-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,8 +38,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never cache external AI / weather API calls
-  if (url.origin !== location.origin) return;
+  // Never cache external AI / weather API calls or serverless /api/ endpoints
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     caches.match(req).then((cached) => {

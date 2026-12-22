@@ -21,9 +21,14 @@ Ek complete **bilingual (Roman Urdu / Hindi + English)** J.A.R.V.I.S. voice assi
 
 ---
 
-## 1) Live Web App / PWA (GitHub Pages)
-Push hone ke baad GitHub repo → **Settings → Pages → Source: GitHub Actions** select karein.
-App live ho jayegi: `https://watchandperfume123.github.io/jarvis/`
+## 1) Live Web App / PWA (Vercel ya GitHub Pages)
+- **GitHub Pages (Already Live):** `https://watchandperfume123.github.io/jarvis/`
+- **Vercel Deploy (Zero-Setup Full Gemini AI):**
+  1. [vercel.com/new](https://vercel.com/new) par repo import karein (**Framework:** `Other`).
+  2. **Settings → Environment Variables** me add karein:
+     - `GEMINI_API_KEY` = *(apni free key [aistudio.google.com/apikey](https://aistudio.google.com/apikey) se)*
+     - `GEMINI_MODEL` = `gemini-3.5-flash-lite` *(optional — yahi default hai)*
+  3. **Redeploy** karein — `/api/chat` proxy auto-activate ho jayega aur har phone par bina Settings me key daale full **Gemini AI** chalega!
 
 - **Android Chrome:** Link khol kar Menu (⋮) → **Install app / Add to Home screen**
 - **iPhone Safari:** Share (□↑) → **Add to Home Screen**
